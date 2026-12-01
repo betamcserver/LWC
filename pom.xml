@@ -4,7 +4,7 @@
 
     <groupId>com.griefcraft</groupId>
     <artifactId>LWC</artifactId>
-    <version>3.58</version>
+    <version>3.59</version>
     <packaging>jar</packaging>
 
     <name>LWC</name>

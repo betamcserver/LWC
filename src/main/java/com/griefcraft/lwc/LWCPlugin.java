@@ -4,6 +4,7 @@ import com.griefcraft.listeners.LWCBlockListener;
 import com.griefcraft.listeners.LWCEntityListener;
 import com.griefcraft.listeners.LWCPlayerListener;
 import com.griefcraft.listeners.LWCServerListener;
+import com.griefcraft.listeners.ProfileMigrationListener;
 import com.griefcraft.scripting.Module.Result;
 import com.griefcraft.scripting.ModuleLoader.Event;
 import com.griefcraft.scripting.event.LWCCommandEvent;
@@ -341,6 +342,9 @@ public class LWCPlugin extends JavaPlugin {
         registerEvents();
 
         lwc.load();
+
+        // Migrate protections when a player's name changes
+        getServer().getPluginManager().registerEvents(new ProfileMigrationListener(this), this);
 
         // update LWC and/or download missing libs
         updater.loadVersions(true);

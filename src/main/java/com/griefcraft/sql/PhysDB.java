@@ -1191,6 +1191,68 @@ public class PhysDB extends Database {
         }
     }
 
+    public enum RenameResult {
+        RENAMED, NOT_FOUND, TARGET_EXISTS, FAILED
+    }
+
+    /**
+     * Renames a player: transfers the protections they own, their access
+     * rights and their menu style to the new name. Nothing is changed if
+     * protections or a menu style already exist for the new name. Cached
+     * protections are not updated.
+     *
+     * @param oldName the player's old name
+     * @param newName the player's new name
+     * @return the result
+     */
+    public RenameResult renamePlayer(String oldName, String newName) {
+        try {
+            boolean caseOnly = oldName.equalsIgnoreCase(newName);
+
+            if (!caseOnly && (countRows("protections", "LOWER(owner) = LOWER(?)", newName) > 0
+                    || countRows("menu_styles", "LOWER(player) = LOWER(?)", newName) > 0)) {
+                return RenameResult.TARGET_EXISTS;
+            }
+
+            PreparedStatement statement = prepare("UPDATE " + prefix + "protections SET owner = ? WHERE LOWER(owner) = LOWER(?) AND owner <> ?");
+            statement.setString(1, newName);
+            statement.setString(2, oldName);
+            statement.setString(3, newName);
+            int updated = statement.executeUpdate();
+
+            if (!caseOnly) {
+                // access rights of players (type 1) are stored lowercase
+                statement = prepare("UPDATE " + prefix + "rights SET entity = ? WHERE type = 1 AND entity = ?");
+                statement.setString(1, newName.toLowerCase());
+                statement.setString(2, oldName.toLowerCase());
+                updated += statement.executeUpdate();
+            }
+
+            statement = prepare("UPDATE " + prefix + "menu_styles SET player = ? WHERE LOWER(player) = LOWER(?) AND player <> ?");
+            statement.setString(1, newName);
+            statement.setString(2, oldName);
+            statement.setString(3, newName);
+            updated += statement.executeUpdate();
+
+            return updated > 0 ? RenameResult.RENAMED : RenameResult.NOT_FOUND;
+        } catch (SQLException e) {
+            printException(e);
+            return RenameResult.FAILED;
+        }
+    }
+
+    private int countRows(String table, String condition, String value) throws SQLException {
+        PreparedStatement statement = prepare("SELECT COUNT(*) AS count FROM " + prefix + table + " WHERE " + condition);
+        statement.setString(1, value);
+
+        ResultSet set = statement.executeQuery();
+        try {
+            return set.next() ? set.getInt("count") : 0;
+        } finally {
+            set.close();
+        }
+    }
+
     /**
      * Free a chest from protection
      *
